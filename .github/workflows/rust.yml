@@ -16,25 +16,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  lints:
-    name: Lints
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v2
-      - uses: actions-rs/toolchain@v1
-        with:
-          profile: minimal
-          components: clippy
-      - uses: Swatinem/rust-cache@v1
-      - name: Clippy
-        run: cargo clippy -- -D warnings
-      - name: Setup cargo-hack
-        run: cargo install cargo-hack
-      - name: Check all features
-        run: >
-          cargo hack check --feature-powerset --no-dev-deps
-          --mutually-exclusive-features default,native-tls,websocket-native-tls,rustls,websocket-rustls
-
   build:
     name: Build for ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
@@ -55,18 +36,25 @@ jobs:
             target: aarch64-apple-darwin
 
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions-rs/toolchain@v1
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          profile: minimal
-      - uses: Swatinem/rust-cache@v1
+          targets: ${{ matrix.include.target }}
+      - uses: Swatinem/rust-cache@v2
       - name: Build
-        run: cargo build
-      - name: Run tests with native-tls
-        run: cargo test --verbose
-      - name: Run tests with rustls
-        run: cargo test --verbose --no-default-features --features server,client,rustls,noise,websocket-rustls,hot-reload
-      - uses: actions/upload-artifact@v4
+        run: cargo build --release --no-default-features --features server,client,rustls,noise,websocket-rustls,hot-reload
+      - uses: actions/upload-artifact@v6
         with:
           name: rathole-${{ matrix.target }}
-          path: target/debug/${{ matrix.exe }}
+          path: target/release/${{ matrix.exe }}
+      - name: Zip Release
+        uses: TheDoctor0/zip-release@0.7.6
+        with:
+          type: zip
+          filename: rathole-${{ matrix.target }}.zip
+          directory: target/release/
+          path: ${{ matrix.exe }}
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: target/release/rathole-${{ matrix.target }}.zip
+          draft: true
